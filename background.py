@@ -7,6 +7,7 @@ from watchdog.events import FileSystemEventHandler
 import time
 import shelve
 import shutil
+from pathlib import Path
 
 def moveFile( source, dest ):
     print(f'Moving {source} -> {dest}')
@@ -22,21 +23,40 @@ def moveFile( source, dest ):
         print(f"Error: Permission denied to move '{source}'.")
     except Exception as e:
         print(f"An unexpected error occurred: {e}")
+
+def is_final_download(event):
+    return (
+        not event.is_directory
+        and hasattr(event, "dest_path") #check if has attribute dest_path
+        and not any(event.dest_path.endswith(ext) for ext in (
+            ".crdownload",
+            ".part",
+            ".tmp",
+            ".download"
+        ))
+    )
+
     
 
 class DownloadHandler(FileSystemEventHandler):
-    def on_created(self, event):
+    def on_created(self, event): 
+        #if not is_final_download(event): #check if is the real file or not
+          #  return
+
         if not event.is_directory:
             newFile = event.src_path
             print(f"✅ New file downloaded: {newFile}")
-            time.sleep(0.1)
+            time.sleep(0.5)
+
             db_path = os.path.join(Path(__file__).resolve().parent, "database.db") #Make dictionary path absolute and in same folder as this script.
-            with shelve.open("database") as db:
+            with shelve.open(db_path) as db:
                 if "keywords" not in db: #check if db has been created yet.
-                    db["keywords"] = []
+                    db["keywords"] = {}
+
                 for i in db['keywords']:
+                    #print(i)
                     if i in str(newFile):
-                        destinationPath = db["keywords"][i]['destination']
+                        destinationPath = db["keywords"][i]["destination"]
                         moveFile( newFile, destinationPath )
 
 
