@@ -7,6 +7,7 @@ from watchdog.events import FileSystemEventHandler
 import time
 import shelve
 import shutil
+import magic
 from pathlib import Path
 
 def moveFile( source, dest ):
@@ -53,9 +54,12 @@ class DownloadHandler(FileSystemEventHandler):
                 if "keywords" not in db: #check if db has been created yet.
                     db["keywords"] = {}
 
+                mime = magic.from_file(newFile, mime=True)
+                fileName, fileType = mime.split('/')
+                print(mime)
                 for i in db['keywords']:
-                    #print(i)
-                    if i in str(newFile):
+                    print(i)
+                    if i in str(newFile) and db['keywords'][i]['file_type'] == Path(newFile).suffix:
                         destinationPath = db["keywords"][i]["destination"]
                         moveFile( newFile, destinationPath )
 
