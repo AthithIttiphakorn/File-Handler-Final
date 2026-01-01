@@ -4,7 +4,6 @@ from tkinter import filedialog
 from tkinter import messagebox
 import shelve
 import os
-from win32com.client import Dispatch
 
 def watcherToStartup():
     #Add the watcher script to startup folder so it runs automatically after restart.
@@ -13,40 +12,6 @@ def watcherToStartup():
         os.getenv('APPDATA'),
         r'Microsoft\Windows\Start Menu\Programs\Startup'
     )
-
-
-    exe_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), "background.exe")
-    shortcut_path = os.path.join(startup_dir, "background.lnk")
-
-    # If exe exists, try to create a Windows shortcut (.lnk)
-    if os.path.exists(exe_path):
-        try:
-            
-            shell = Dispatch('WScript.Shell')
-            shortcut = shell.CreateShortcut(shortcut_path)
-            shortcut.TargetPath = exe_path
-            shortcut.WorkingDirectory = os.path.dirname(exe_path)
-            shortcut.IconLocation = exe_path
-            shortcut.Save()
-            return shortcut_path
-        except Exception:
-            # Fallback: copy the exe into Startup folder
-            try:
-                dest = os.path.join(startup_dir, os.path.basename(exe_path))
-                shutil.copy2(exe_path, dest)
-                return dest
-            except Exception as e:
-                raise RuntimeError(f"Failed to add exe to startup: {e}")
-
-    # If exe not found but background.py exists, create a .bat to run it
-    py_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), "background.py")
-    if os.path.exists(py_path):
-        bat_path = os.path.join(startup_dir, "start_background.bat")
-        with open(bat_path, "w", encoding="utf-8") as f:
-            f.write(f'@echo off\npython "{py_path}"\n')
-        return bat_path
-
-    raise FileNotFoundError("Neither background.exe nor background.py found in application folder.")
     
     # Define path for the new shortcut
     shortcut_path = os.path.join(startup_dir, "background.exe")
@@ -66,7 +31,7 @@ class FileFilterApp:
     """
     def __init__(self, root):
         self.root = root
-        self.root.title("File Manager Client")
+        self.root.title("File Filter Tool")
         
         # Increased height slightly to accommodate the new input field
         self.root.geometry("500x500")
@@ -143,7 +108,7 @@ class FileFilterApp:
         main_frame.pack(expand=True, fill='both', padx=40, pady=40)
 
         # 1. Title Label
-        title_label = ttk.Label(main_frame, text="Manage your files", style='Header.TLabel')
+        title_label = ttk.Label(main_frame, text="Filter Configuration", style='Header.TLabel')
         title_label.pack(pady=(0, 30), anchor='w') # anchor='w' aligns it to the West (Left)
 
         # 2. File Type Dropdown Section
@@ -245,18 +210,20 @@ class FileFilterApp:
             # Optional: Clear inputs after successful add
             self.keyword_entry.delete(0, tk.END)
 
-            try:
-                
-                with shelve.open('database') as db:
-                    if 'keywords' not in db.keys():
-                        print("No keywords added yet")
-                        db['keywords'] = {}
+        with shelve.open(get_db_path()) as db:
+            if 'keywords' not in db.keys():
+                print("No keywords added yet")
+                db['keywords'] = {}
 
-                    db['keywords'][keyword] = {'file_type':file_type, 'destination':path}
-                    self.status_label.configure(text=f"Filter added for '{keyword}' in folder: {path}", foreground=self.colors['success'])
-            # if keyword not in db['keywords'] and self.type_var.get() not in 
-            except Exception as e:
-                self.status_label.configure(text=f"Error saving filter: {e}", foreground="#BF616A")
+            keywords = db['keywords']
+
+           # if keyword not in keywords:
+            keywords[keyword] = {"destination":path, "file_type":file_type}
+            # else:
+            #     self.status_label.configure(text=f"Keyword '{keyword}' already exists.", foreground="#EBCB8B") # Yellow color for warning
+
+            db['keywords'] = keywords
+            print(keywords)
 
 
 if __name__ == "__main__":
